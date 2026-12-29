@@ -113,9 +113,9 @@
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
   bestVal.textContent = bestScore;
 
-  const BASE_FLIP_INTERVAL = 6.5; // seconds between polarity flips at level 1
-  const MIN_FLIP_INTERVAL = 3.0;  // fastest flip interval at high levels
-  const WARN_WINDOW = 2.0;        // warning seconds before flip
+  const BASE_FLIP_INTERVAL = 5.0; // seconds between polarity flips at level 1
+  const MIN_FLIP_INTERVAL = 2.2;  // fastest flip interval at high levels
+  const WARN_WINDOW = 1.5;        // warning seconds before flip
 
   function getFlipInterval() {
     return Math.max(MIN_FLIP_INTERVAL, BASE_FLIP_INTERVAL - (level - 1) * 0.45);
@@ -273,7 +273,7 @@
       platforms.push(plat);
 
       // Optional spike on wide normal platforms
-      if (type === 'normal' && w > 180 && Math.random() < 0.45) {
+      if (type === 'normal' && w > 165 && Math.random() < 0.6) {
         spikes.push({
           x: x + w * 0.5 - 14,
           y: y - 16,
@@ -283,7 +283,7 @@
       }
 
       // Moving sawblade / drone hazard
-      if (Math.random() < 0.25 + difficulty * 0.15) {
+      if (Math.random() < 0.38 + difficulty * 0.25) {
         hazards.push({
           x: x + w * 0.5,
           y: y - 75,
