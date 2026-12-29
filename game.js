@@ -197,7 +197,7 @@
     elapsedTime = 0;
     level = 1;
     levelVal.textContent = '1';
-    timerVal.textContent = '00:00';
+    timerVal.textContent = '15.0s';
     scoreVal.textContent = '0';
 
     player.x = 220;
@@ -433,9 +433,9 @@
     distance += scrollSpeed * dt;
     elapsedTime += dt;
 
-    const mins = String(Math.floor(elapsedTime / 60)).padStart(2, '0');
-    const secs = String(Math.floor(elapsedTime % 60)).padStart(2, '0');
-    timerVal.textContent = `${mins}:${secs}`;
+    const levelDuration = 15;
+    const levelTimeLeft = Math.max(0, levelDuration - (elapsedTime % levelDuration));
+    timerVal.textContent = `${levelTimeLeft.toFixed(1)}s`;
 
     const newLevel = 1 + Math.floor(elapsedTime / 15);
     if (newLevel !== level) {
