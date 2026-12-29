@@ -1117,6 +1117,30 @@
   pauseBtn.addEventListener('click', togglePause);
   muteBtn.addEventListener('click', toggleMute);
 
+  // Touch / mobile controls
+  function bindTouchHold(el, code, isJump = false) {
+    if (!el) return;
+    const press = (e) => {
+      e.preventDefault();
+      if (isJump && !keys.has(code)) jumpPressedThisFrame = true;
+      keys.add(code);
+    };
+    const release = (e) => {
+      e.preventDefault();
+      keys.delete(code);
+    };
+    el.addEventListener('touchstart', press, { passive: false });
+    el.addEventListener('touchend', release, { passive: false });
+    el.addEventListener('touchcancel', release, { passive: false });
+    el.addEventListener('mousedown', press);
+    el.addEventListener('mouseup', release);
+    el.addEventListener('mouseleave', release);
+  }
+
+  bindTouchHold(document.getElementById('touchLeft'), 'ArrowLeft');
+  bindTouchHold(document.getElementById('touchRight'), 'ArrowRight');
+  bindTouchHold(document.getElementById('touchJump'), 'Space', true);
+
   // Initial render behind start overlay
   resetWorld();
   render();

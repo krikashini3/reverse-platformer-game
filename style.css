@@ -321,3 +321,75 @@ kbd {
 .primary-btn:active {
   transform: translateY(0);
 }
+
+.touch-controls {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 2px;
+}
+
+.touch-move {
+  display: flex;
+  gap: 12px;
+}
+
+.touch-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 14px;
+  min-width: 68px;
+  height: 54px;
+  font-size: 20px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.touch-btn:active {
+  background: rgba(34, 211, 238, 0.25);
+  transform: scale(0.96);
+}
+
+.jump-btn {
+  padding: 0 22px;
+  font-size: 15px;
+  background: rgba(34, 211, 238, 0.18);
+  border-color: rgba(34, 211, 238, 0.4);
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  .touch-controls {
+    display: flex;
+  }
+}
+
+@media (max-width: 768px) {
+  body {
+    padding: 8px;
+  }
+  .hud {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .hud-left {
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .value {
+    font-size: 18px;
+  }
+  .hud-right {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .panel {
+    padding: 18px 16px;
+  }
+  .panel h1 {
+    font-size: 28px;
+  }
+}
