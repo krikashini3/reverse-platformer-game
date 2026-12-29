@@ -441,9 +441,13 @@
     if (newLevel !== level) {
       level = newLevel;
       levelVal.textContent = String(level);
+      const levelBonus = 150;
+      bonusScore += levelBonus;
       sfx.levelUp();
       levelTransition = {
-        text: level === 2 ? 'LEVEL 2 — HAZARDS INTENSIFY!' : `LEVEL ${level}!`,
+        text: level === 2
+          ? `LEVEL 2 — +${levelBonus} BONUS!`
+          : `LEVEL ${level} — +${levelBonus} BONUS!`,
         alpha: 1.4,
       };
     }
