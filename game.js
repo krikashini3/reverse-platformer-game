@@ -290,17 +290,17 @@
       };
       platforms.push(plat);
 
-      // Optional spike on wide normal platforms
+      // Spikes: single on level 1, competing double-spikes on level 2+
       if (type === 'normal' && w > 165 && Math.random() < 0.6) {
-        spikes.push({
-          x: x + w * 0.5 - 14,
-          y: y - 16,
-          w: 28,
-          h: 16,
-        });
+        if (level >= 2 && w > 220 && Math.random() < 0.55) {
+          spikes.push({ x: x + w * 0.3 - 14, y: y - 16, w: 28, h: 16 });
+          spikes.push({ x: x + w * 0.7 - 14, y: y - 16, w: 28, h: 16 });
+        } else {
+          spikes.push({ x: x + w * 0.5 - 14, y: y - 16, w: 28, h: 16 });
+        }
       }
 
-      // Moving sawblade / drone hazard
+      // Moving sawblade / drone hazard (with competing patterns on level 2+)
       if (Math.random() < 0.38 + difficulty * 0.25) {
         hazards.push({
           x: x + w * 0.5,
@@ -311,6 +311,17 @@
           amp: 32 + Math.random() * 24,
           angle: 0,
         });
+        if (level >= 2 && Math.random() < 0.4) {
+          hazards.push({
+            x: x + w + gap * 0.5,
+            y: y - 55,
+            baseY: y - 55,
+            r: 13,
+            phase: Math.random() * Math.PI * 2 + Math.PI,
+            amp: 38,
+            angle: 0,
+          });
+        }
       }
 
       // Moving sawblades
