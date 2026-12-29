@@ -403,9 +403,12 @@
   function togglePause() {
     if (state === 'playing') {
       state = 'paused';
+      keys.clear();
+      pauseBtn.textContent = '▶ Resume';
       pauseOverlay.classList.remove('hidden');
     } else if (state === 'paused') {
       state = 'playing';
+      pauseBtn.textContent = '⏸ Pause';
       pauseOverlay.classList.add('hidden');
       lastTime = performance.now();
       requestAnimationFrame(loop);
