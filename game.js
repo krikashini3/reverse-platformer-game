@@ -461,6 +461,12 @@
       );
     }
 
+    // Variable jump height: release jump early for a shorter hop
+    const jumpHeld = keys.has('Space') || keys.has('KeyW') || keys.has('ArrowUp');
+    if (!jumpHeld && player.vy < -180) {
+      player.vy *= Math.pow(0.45, dt * 10);
+    }
+
     // Gravity
     player.vy += 1450 * dt;
     if (player.vy > 820) player.vy = 820;
