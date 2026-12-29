@@ -116,12 +116,15 @@
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
   bestVal.textContent = bestScore;
 
-  const BASE_FLIP_INTERVAL = 5.0; // seconds between polarity flips at level 1
-  const MIN_FLIP_INTERVAL = 2.2;  // fastest flip interval at high levels
-  const WARN_WINDOW = 1.5;        // warning seconds before flip
+  const BASE_FLIP_INTERVAL = 4.2; // shorter base interval between polarity flips
+  const MIN_FLIP_INTERVAL = 1.8;  // fastest flip interval at high levels
+  const WARN_WINDOW = 1.2;        // warning seconds before flip
 
   function getFlipInterval() {
-    return Math.max(MIN_FLIP_INTERVAL, BASE_FLIP_INTERVAL - (level - 1) * 0.45);
+    const base = Math.max(MIN_FLIP_INTERVAL, BASE_FLIP_INTERVAL - (level - 1) * 0.45);
+    // Add slight unpredictability (-0.35s to +0.35s) on level 2+
+    const jitter = level >= 2 ? (Math.random() - 0.5) * 0.7 : 0;
+    return Math.max(MIN_FLIP_INTERVAL, base + jitter);
   }
 
   let reversed = false;
@@ -290,13 +293,16 @@
       };
       platforms.push(plat);
 
-      // Spikes: single on level 1, competing double-spikes on level 2+
-      if (type === 'normal' && w > 165 && Math.random() < 0.6) {
-        if (level >= 2 && w > 220 && Math.random() < 0.55) {
-          spikes.push({ x: x + w * 0.3 - 14, y: y - 16, w: 28, h: 16 });
-          spikes.push({ x: x + w * 0.7 - 14, y: y - 16, w: 28, h: 16 });
+      // Spikes: unpredictable placement & double-spikes on level 2+
+      if (type === 'normal' && w > 165 && Math.random() < 0.65) {
+        if (level >= 2 && w > 220 && Math.random() < 0.6) {
+          const offsetA = 0.22 + Math.random() * 0.14;
+          const offsetB = 0.64 + Math.random() * 0.14;
+          spikes.push({ x: x + w * offsetA - 14, y: y - 16, w: 28, h: 16 });
+          spikes.push({ x: x + w * offsetB - 14, y: y - 16, w: 28, h: 16 });
         } else {
-          spikes.push({ x: x + w * 0.5 - 14, y: y - 16, w: 28, h: 16 });
+          const offset = 0.25 + Math.random() * 0.5;
+          spikes.push({ x: x + w * offset - 14, y: y - 16, w: 28, h: 16 });
         }
       }
 
