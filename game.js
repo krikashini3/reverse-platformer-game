@@ -393,6 +393,7 @@
     tutorialFlips = 0;
     resetWorld();
     state = 'playing';
+    pauseBtn.textContent = '⏸ Pause';
     startOverlay.classList.add('hidden');
     pauseOverlay.classList.add('hidden');
     gameOverOverlay.classList.add('hidden');
