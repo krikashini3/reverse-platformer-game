@@ -10,6 +10,7 @@
   const polarityBadge = document.getElementById('polarityBadge');
   const polarityArrows = document.getElementById('polarityArrows');
   const polarityText = document.getElementById('polarityText');
+  const flipCountdown = document.getElementById('flipCountdown');
   const timerFill = document.getElementById('timerFill');
   const flipWarning = document.getElementById('flipWarning');
   const muteBtn = document.getElementById('muteBtn');
@@ -390,6 +391,7 @@
     }
 
     timerFill.style.width = `${Math.max(0, (flipTimer / FLIP_INTERVAL) * 100)}%`;
+    flipCountdown.textContent = `${Math.max(0, flipTimer).toFixed(1)}s`;
 
     if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
