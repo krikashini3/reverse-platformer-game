@@ -253,11 +253,15 @@
 
     while (rightmost < W + 420) {
       if (tutorialMode) {
-        const x = rightmost + 55;
-        const y = 370;
-        const w = 280;
+        const x = rightmost + (60 + Math.random() * 20);
+        const y = Math.max(330, Math.min(390, lastY + (Math.random() - 0.5) * 40));
+        const w = 260;
         platforms.push({ x, y, w, h: 22, type: 'normal', baseY: y, phase: 0 });
         orbs.push({ x: x + w * 0.5, y: y - 42, r: 9, collected: false });
+        // Simple single spike on some tutorial platforms after the start
+        if (x > 900 && Math.random() < 0.4) {
+          spikes.push({ x: x + w * 0.5 - 14, y: y - 16, w: 28, h: 16 });
+        }
         rightmost = x + w;
         lastY = y;
         continue;
