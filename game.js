@@ -3,7 +3,9 @@
   const ctx = canvas.getContext('2d');
 
   // HUD & Overlay elements
+  const levelVal = document.getElementById('levelVal');
   const scoreVal = document.getElementById('scoreVal');
+  const timerVal = document.getElementById('timerVal');
   const bestVal = document.getElementById('bestVal');
   const polarityBadge = document.getElementById('polarityBadge');
   const polarityArrows = document.getElementById('polarityArrows');
@@ -12,6 +14,8 @@
   const flipWarning = document.getElementById('flipWarning');
   const muteBtn = document.getElementById('muteBtn');
   const pauseBtn = document.getElementById('pauseBtn');
+  const hudStartBtn = document.getElementById('hudStartBtn');
+  const hudRestartBtn = document.getElementById('hudRestartBtn');
 
   const startOverlay = document.getElementById('startOverlay');
   const pauseOverlay = document.getElementById('pauseOverlay');
@@ -120,6 +124,8 @@
   let scrollSpeed = 230; // px/sec, scales up gently
   let distance = 0;
   let bonusScore = 0;
+  let elapsedTime = 0;
+  let level = 1;
   let lastTime = 0;
 
   const player = {
@@ -167,6 +173,11 @@
     scrollSpeed = 230;
     distance = 0;
     bonusScore = 0;
+    elapsedTime = 0;
+    level = 1;
+    levelVal.textContent = '1';
+    timerVal.textContent = '00:00';
+    scoreVal.textContent = '0';
 
     player.x = 220;
     player.y = 260;
@@ -328,6 +339,17 @@
     // Scroll speed scales gently
     scrollSpeed = Math.min(390, 230 + distance * 0.008);
     distance += scrollSpeed * dt;
+    elapsedTime += dt;
+
+    const mins = String(Math.floor(elapsedTime / 60)).padStart(2, '0');
+    const secs = String(Math.floor(elapsedTime % 60)).padStart(2, '0');
+    timerVal.textContent = `${mins}:${secs}`;
+
+    const newLevel = 1 + Math.floor(elapsedTime / 15);
+    if (newLevel !== level) {
+      level = newLevel;
+      levelVal.textContent = String(level);
+    }
 
     // Polarity timer
     flipTimer -= dt;
@@ -661,8 +683,10 @@
 
   // Button bindings
   startBtn.addEventListener('click', startGame);
+  hudStartBtn.addEventListener('click', startGame);
   resumeBtn.addEventListener('click', togglePause);
   restartBtn.addEventListener('click', startGame);
+  hudRestartBtn.addEventListener('click', startGame);
   pauseBtn.addEventListener('click', togglePause);
   muteBtn.addEventListener('click', toggleMute);
 

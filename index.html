@@ -11,8 +11,16 @@
     <header class="hud">
       <div class="hud-left">
         <div class="stat">
+          <span class="label">LEVEL</span>
+          <span id="levelVal" class="value level-val">1</span>
+        </div>
+        <div class="stat">
           <span class="label">SCORE</span>
           <span id="scoreVal" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">TIME</span>
+          <span id="timerVal" class="value">00:00</span>
         </div>
         <div class="stat">
           <span class="label">BEST</span>
@@ -32,8 +40,10 @@
       </div>
 
       <div class="hud-right">
+        <button id="hudStartBtn" class="hud-btn start-btn" title="Start Game">▶ Start</button>
+        <button id="pauseBtn" class="hud-btn" title="Pause (P)">⏸ Pause</button>
+        <button id="hudRestartBtn" class="hud-btn" title="Restart (R)">↻ Restart</button>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound (M)">🔊</button>
-        <button id="pauseBtn" class="icon-btn" title="Pause (P)">⏸</button>
       </div>
     </header>
 

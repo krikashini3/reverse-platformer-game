@@ -141,7 +141,36 @@ body {
 .hud-right {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: 8px;
+}
+
+.level-val {
+  color: var(--normal);
+}
+
+.hud-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.hud-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: translateY(-1px);
+}
+
+.hud-btn.start-btn {
+  background: linear-gradient(135deg, var(--normal), #3b82f6);
+  color: #06101d;
+  border: none;
 }
 
 .icon-btn {
