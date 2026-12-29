@@ -150,6 +150,7 @@
 
   let platforms = [];
   let spikes = [];
+  let hazards = [];
   let orbs = [];
   let particles = [];
   let bgStars = [];
@@ -204,6 +205,7 @@
       { x: 840, y: 310, w: 200, h: 22, type: 'normal' },
     ];
     spikes = [];
+    hazards = [];
     orbs = [
       { x: 660, y: 310, r: 9, collected: false },
       { x: 930, y: 270, r: 9, collected: false },
@@ -273,7 +275,42 @@
         });
       }
 
-      // Orbs above platform
+      // Moving sawblade / drone hazard
+      if (Math.random() < 0.25 + difficulty * 0.15) {
+        hazards.push({
+          x: x + w * 0.5,
+          y: y - 75,
+          baseY: y - 75,
+          r: 14,
+          phase: Math.random() * Math.PI * 2,
+          amp: 32 + Math.random() * 24,
+          angle: 0,
+        });
+      }
+
+      // Moving sawblades
+    for (const h of hazards) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.angle);
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const nextA = ((i + 0.5) / 8) * Math.PI * 2;
+        ctx.lineTo(Math.cos(a) * (h.r + 5), Math.sin(a) * (h.r + 5));
+        ctx.lineTo(Math.cos(nextA) * (h.r - 3), Math.sin(nextA) * (h.r - 3));
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffe4e6';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Orbs above platform
       if (Math.random() < 0.7) {
         const orbCount = Math.random() < 0.35 ? 3 : 1;
         for (let i = 0; i < orbCount; i++) {
@@ -482,6 +519,12 @@
       }
     }
     for (const s of spikes) s.x -= scrollDx;
+    for (const h of hazards) {
+      h.x -= scrollDx;
+      h.phase += dt * 3.2;
+      h.y = h.baseY + Math.sin(h.phase) * h.amp;
+      h.angle += dt * 8;
+    }
     for (const o of orbs) o.x -= scrollDx;
 
     // Move player horizontally (player also drifts slightly with world if standing still? No, player moves freely in screen space, but must keep up with platforms)
@@ -557,6 +600,17 @@
       }
     }
 
+    // Moving hazard collision
+    for (const h of hazards) {
+      const dx = px - h.x;
+      const dy = py - h.y;
+      const hitR = h.r + 12;
+      if (dx * dx + dy * dy < hitR * hitR) {
+        triggerGameOver('Sliced by a plasma saw');
+        return;
+      }
+    }
+
     // Bounds check
     if (player.y > H + 40) {
       triggerGameOver('Fell into the void');
@@ -570,6 +624,7 @@
     // Cleanup offscreen entities & generate ahead
     platforms = platforms.filter((p) => p.x + p.w > -120);
     spikes = spikes.filter((s) => s.x + s.w > -120);
+    hazards = hazards.filter((h) => h.x + h.r > -120);
     orbs = orbs.filter((o) => !o.collected && o.x > -80);
     generateAhead();
 
@@ -747,6 +802,28 @@
         ctx.closePath();
         ctx.fill();
       }
+    }
+
+    // Moving sawblades
+    for (const h of hazards) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.angle);
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const nextA = ((i + 0.5) / 8) * Math.PI * 2;
+        ctx.lineTo(Math.cos(a) * (h.r + 5), Math.sin(a) * (h.r + 5));
+        ctx.lineTo(Math.cos(nextA) * (h.r - 3), Math.sin(nextA) * (h.r - 3));
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffe4e6';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // Orbs
