@@ -1,0 +1,672 @@
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // HUD & Overlay elements
+  const scoreVal = document.getElementById('scoreVal');
+  const bestVal = document.getElementById('bestVal');
+  const polarityBadge = document.getElementById('polarityBadge');
+  const polarityArrows = document.getElementById('polarityArrows');
+  const polarityText = document.getElementById('polarityText');
+  const timerFill = document.getElementById('timerFill');
+  const flipWarning = document.getElementById('flipWarning');
+  const muteBtn = document.getElementById('muteBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+
+  const startOverlay = document.getElementById('startOverlay');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const deathReasonEl = document.getElementById('deathReason');
+  const finalScoreEl = document.getElementById('finalScore');
+  const finalBestEl = document.getElementById('finalBest');
+
+  const startBtn = document.getElementById('startBtn');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const restartBtn = document.getElementById('restartBtn');
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const BEST_KEY = 'flip_run_best_v1';
+
+  // --- Audio (Web Audio API, zero external assets) ---
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(freq, duration, type = 'sine', gainVal = 0.12, slideTo = null) {
+    if (muted || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+    }
+    gain.gain.setValueAtTime(gainVal, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  const sfx = {
+    jump: () => playTone(320, 0.14, 'triangle', 0.14, 580),
+    doubleJump: () => playTone(440, 0.14, 'sine', 0.14, 780),
+    bounce: () => playTone(260, 0.22, 'triangle', 0.18, 860),
+    orb: () => playTone(680, 0.12, 'sine', 0.12, 1020),
+    warn: () => playTone(520, 0.07, 'square', 0.05),
+    flip: (toReversed) =>
+      playTone(toReversed ? 540 : 280, 0.24, 'sawtooth', 0.1, toReversed ? 220 : 560),
+    die: () => playTone(220, 0.35, 'sawtooth', 0.15, 55),
+  };
+
+  // --- Input ---
+  const keys = new Set();
+  let jumpPressedThisFrame = false;
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      e.preventDefault();
+    }
+    if (!keys.has(e.code)) {
+      if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') {
+        jumpPressedThisFrame = true;
+      }
+      if (e.code === 'KeyP' && (state === 'playing' || state === 'paused')) {
+        togglePause();
+      }
+      if (e.code === 'KeyM') {
+        toggleMute();
+      }
+      if (e.code === 'KeyR' && state === 'gameover') {
+        startGame();
+      }
+      if (e.code === 'Enter' && state === 'start') {
+        startGame();
+      }
+    }
+    keys.add(e.code);
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code);
+  });
+
+  // --- Game State ---
+  let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
+  let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
+  bestVal.textContent = bestScore;
+
+  const FLIP_INTERVAL = 6.5; // seconds between polarity flips
+  const WARN_WINDOW = 2.0;   // warning seconds before flip
+
+  let reversed = false;
+  let flipTimer = FLIP_INTERVAL;
+  let warnTickAccum = 0;
+  let flashAlpha = 0;
+  let shakeTime = 0;
+
+  let scrollSpeed = 230; // px/sec, scales up gently
+  let distance = 0;
+  let bonusScore = 0;
+  let lastTime = 0;
+
+  const player = {
+    x: 200,
+    y: 260,
+    w: 30,
+    h: 36,
+    vx: 0,
+    vy: 0,
+    onGround: false,
+    coyoteTimer: 0,
+    jumpBuffer: 0,
+    jumpsLeft: 2,
+    facing: 1,
+    scaleX: 1,
+    scaleY: 1,
+  };
+
+  let platforms = [];
+  let spikes = [];
+  let orbs = [];
+  let particles = [];
+  let bgStars = [];
+
+  function initStars() {
+    bgStars = [];
+    for (let i = 0; i < 65; i++) {
+      bgStars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.8 + 0.6,
+        speed: Math.random() * 0.35 + 0.1,
+        alpha: Math.random() * 0.5 + 0.2,
+      });
+    }
+  }
+  initStars();
+
+  function resetWorld() {
+    reversed = false;
+    flipTimer = FLIP_INTERVAL;
+    warnTickAccum = 0;
+    flashAlpha = 0;
+    shakeTime = 0;
+    scrollSpeed = 230;
+    distance = 0;
+    bonusScore = 0;
+
+    player.x = 220;
+    player.y = 260;
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = false;
+    player.coyoteTimer = 0;
+    player.jumpBuffer = 0;
+    player.jumpsLeft = 2;
+    player.facing = 1;
+    player.scaleX = 1;
+    player.scaleY = 1;
+
+    platforms = [
+      { x: 40, y: 390, w: 460, h: 24, type: 'normal' },
+      { x: 560, y: 350, w: 220, h: 22, type: 'normal' },
+      { x: 840, y: 310, w: 200, h: 22, type: 'normal' },
+    ];
+    spikes = [];
+    orbs = [
+      { x: 660, y: 310, r: 9, collected: false },
+      { x: 930, y: 270, r: 9, collected: false },
+    ];
+    particles = [];
+    updatePolarityHUD();
+  }
+
+  function spawnParticles(x, y, color, count = 10, speed = 150) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * speed;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.35 + Math.random() * 0.25,
+        maxLife: 0.6,
+        color,
+        size: 2 + Math.random() * 3,
+      });
+    }
+  }
+
+  function generateAhead() {
+    let rightmost = 0;
+    let lastY = 340;
+    for (const p of platforms) {
+      if (p.x + p.w > rightmost) {
+        rightmost = p.x + p.w;
+        lastY = p.y;
+      }
+    }
+
+    while (rightmost < W + 420) {
+      const gap = 75 + Math.random() * 95;
+      const w = 130 + Math.random() * 190;
+      const deltaY = (Math.random() - 0.5) * 140;
+      const y = Math.max(170, Math.min(440, lastY + deltaY));
+      const x = rightmost + gap;
+
+      const roll = Math.random();
+      let type = 'normal';
+      if (roll < 0.14) type = 'bounce';
+      else if (roll < 0.28) type = 'moving';
+
+      const plat = {
+        x,
+        y,
+        w,
+        h: 22,
+        type,
+        baseY: y,
+        phase: Math.random() * Math.PI * 2,
+      };
+      platforms.push(plat);
+
+      // Optional spike on wide normal platforms
+      if (type === 'normal' && w > 180 && Math.random() < 0.45) {
+        spikes.push({
+          x: x + w * 0.5 - 14,
+          y: y - 16,
+          w: 28,
+          h: 16,
+        });
+      }
+
+      // Orbs above platform
+      if (Math.random() < 0.7) {
+        const orbCount = Math.random() < 0.35 ? 3 : 1;
+        for (let i = 0; i < orbCount; i++) {
+          orbs.push({
+            x: x + w * 0.3 + i * 28,
+            y: y - 42 - (i % 2) * 14,
+            r: 9,
+            collected: false,
+          });
+        }
+      }
+
+      rightmost = x + w;
+      lastY = y;
+    }
+  }
+
+  function updatePolarityHUD() {
+    polarityBadge.classList.toggle('normal', !reversed);
+    polarityBadge.classList.toggle('reversed', reversed);
+    polarityText.textContent = reversed ? 'REVERSED' : 'NORMAL';
+    polarityArrows.textContent = reversed ? '→ ←' : '← →';
+    timerFill.style.backgroundColor = reversed ? '#f43f5e' : '#22d3ee';
+  }
+
+  function startGame() {
+    ensureAudio();
+    resetWorld();
+    state = 'playing';
+    startOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    gameOverOverlay.classList.add('hidden');
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      state = 'paused';
+      pauseOverlay.classList.remove('hidden');
+    } else if (state === 'paused') {
+      state = 'playing';
+      pauseOverlay.classList.add('hidden');
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    }
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+  }
+
+  function triggerGameOver(reason) {
+    state = 'gameover';
+    sfx.die();
+    const total = Math.floor(distance / 10) + bonusScore;
+    if (total > bestScore) {
+      bestScore = total;
+      localStorage.setItem(BEST_KEY, String(bestScore));
+      bestVal.textContent = bestScore;
+    }
+    deathReasonEl.textContent = reason;
+    finalScoreEl.textContent = total;
+    finalBestEl.textContent = bestScore;
+    gameOverOverlay.classList.remove('hidden');
+  }
+
+  // --- Update ---
+  function update(dt) {
+    // Scroll speed scales gently
+    scrollSpeed = Math.min(390, 230 + distance * 0.008);
+    distance += scrollSpeed * dt;
+
+    // Polarity timer
+    flipTimer -= dt;
+    if (flipTimer <= WARN_WINDOW) {
+      polarityBadge.classList.add('warning');
+      flipWarning.classList.remove('hidden');
+      warnTickAccum += dt;
+      if (warnTickAccum >= 0.45) {
+        warnTickAccum = 0;
+        sfx.warn();
+      }
+    } else {
+      polarityBadge.classList.remove('warning');
+      flipWarning.classList.add('hidden');
+    }
+
+    if (flipTimer <= 0) {
+      reversed = !reversed;
+      flipTimer = FLIP_INTERVAL;
+      warnTickAccum = 0;
+      flashAlpha = 0.35;
+      shakeTime = 0.22;
+      sfx.flip(reversed);
+      updatePolarityHUD();
+      spawnParticles(
+        player.x + player.w / 2,
+        player.y + player.h / 2,
+        reversed ? '#f43f5e' : '#22d3ee',
+        18,
+        220
+      );
+    }
+
+    timerFill.style.width = `${Math.max(0, (flipTimer / FLIP_INTERVAL) * 100)}%`;
+
+    if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+
+    // Input (horizontal reverses when `reversed` is true)
+    let moveDir = 0;
+    const leftHeld = keys.has('ArrowLeft') || keys.has('KeyA');
+    const rightHeld = keys.has('ArrowRight') || keys.has('KeyD');
+    if (leftHeld) moveDir -= 1;
+    if (rightHeld) moveDir += 1;
+    if (reversed) moveDir *= -1;
+
+    const moveSpeed = 310;
+    const accel = player.onGround ? 2600 : 1800;
+    const targetVx = moveDir * moveSpeed;
+    if (player.vx < targetVx) {
+      player.vx = Math.min(targetVx, player.vx + accel * dt);
+    } else if (player.vx > targetVx) {
+      player.vx = Math.max(targetVx, player.vx - accel * dt);
+    }
+    if (moveDir !== 0) player.facing = moveDir;
+
+    // Jump buffer & coyote time
+    if (jumpPressedThisFrame) {
+      player.jumpBuffer = 0.12;
+      jumpPressedThisFrame = false;
+    } else if (player.jumpBuffer > 0) {
+      player.jumpBuffer -= dt;
+    }
+
+    if (player.onGround) {
+      player.coyoteTimer = 0.1;
+      player.jumpsLeft = 2;
+    } else if (player.coyoteTimer > 0) {
+      player.coyoteTimer -= dt;
+    }
+
+    if (player.jumpBuffer > 0 && (player.coyoteTimer > 0 || player.jumpsLeft > 0)) {
+      const isFirst = player.coyoteTimer > 0;
+      player.vy = isFirst ? -560 : -500;
+      player.onGround = false;
+      player.coyoteTimer = 0;
+      player.jumpBuffer = 0;
+      player.jumpsLeft = isFirst ? 1 : 0;
+      player.scaleX = 0.8;
+      player.scaleY = 1.25;
+      if (isFirst) sfx.jump();
+      else sfx.doubleJump();
+      spawnParticles(
+        player.x + player.w / 2,
+        player.y + player.h,
+        reversed ? '#f43f5e' : '#22d3ee',
+        8,
+        110
+      );
+    }
+
+    // Gravity
+    player.vy += 1450 * dt;
+    if (player.vy > 820) player.vy = 820;
+
+    // Scroll world left
+    const scrollDx = scrollSpeed * dt;
+    for (const p of platforms) {
+      p.x -= scrollDx;
+      if (p.type === 'moving') {
+        p.phase += dt * 2.2;
+        p.y = p.baseY + Math.sin(p.phase) * 42;
+      }
+    }
+    for (const s of spikes) s.x -= scrollDx;
+    for (const o of orbs) o.x -= scrollDx;
+
+    // Move player horizontally (player also drifts slightly with world if standing still? No, player moves freely in screen space, but must keep up with platforms)
+    player.x += player.vx * dt;
+    if (player.x + player.w > W - 12) player.x = W - 12 - player.w;
+
+    // Vertical movement & platform collision
+    const prevBottom = player.y + player.h;
+    player.y += player.vy * dt;
+    player.onGround = false;
+
+    for (const p of platforms) {
+      const withinX = player.x + player.w > p.x + 4 && player.x < p.x + p.w - 4;
+      if (withinX && player.vy >= 0 && prevBottom <= p.y + 10 && player.y + player.h >= p.y) {
+        player.y = p.y - player.h;
+        if (p.type === 'bounce') {
+          player.vy = -760;
+          player.jumpsLeft = 1;
+          player.scaleX = 0.75;
+          player.scaleY = 1.3;
+          sfx.bounce();
+          spawnParticles(player.x + player.w / 2, p.y, '#f59e0b', 12, 160);
+        } else {
+          player.vy = 0;
+          player.onGround = true;
+        }
+      }
+    }
+
+    // Recover squash/stretch
+    player.scaleX += (1 - player.scaleX) * Math.min(1, dt * 14);
+    player.scaleY += (1 - player.scaleY) * Math.min(1, dt * 14);
+
+    // Collect orbs
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2;
+    for (const o of orbs) {
+      if (!o.collected) {
+        const dx = px - o.x;
+        const dy = py - o.y;
+        if (dx * dx + dy * dy < (o.r + 18) * (o.r + 18)) {
+          o.collected = true;
+          bonusScore += 25;
+          sfx.orb();
+          spawnParticles(o.x, o.y, '#fbbf24', 10, 130);
+        }
+      }
+    }
+
+    // Spike collision
+    for (const s of spikes) {
+      if (
+        player.x + player.w - 6 > s.x &&
+        player.x + 6 < s.x + s.w &&
+        player.y + player.h - 4 > s.y &&
+        player.y + 6 < s.y + s.h
+      ) {
+        triggerGameOver('Hit a plasma spike');
+        return;
+      }
+    }
+
+    // Bounds check
+    if (player.y > H + 40) {
+      triggerGameOver('Fell into the void');
+      return;
+    }
+    if (player.x + player.w < -10) {
+      triggerGameOver('Swept off-screen');
+      return;
+    }
+
+    // Cleanup offscreen entities & generate ahead
+    platforms = platforms.filter((p) => p.x + p.w > -120);
+    spikes = spikes.filter((s) => s.x + s.w > -120);
+    orbs = orbs.filter((o) => !o.collected && o.x > -80);
+    generateAhead();
+
+    // Update particles & stars
+    for (const pt of particles) {
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+    }
+    particles = particles.filter((pt) => pt.life > 0);
+
+    for (const st of bgStars) {
+      st.x -= scrollSpeed * st.speed * dt;
+      if (st.x < 0) {
+        st.x = W;
+        st.y = Math.random() * H;
+      }
+    }
+
+    scoreVal.textContent = Math.floor(distance / 10) + bonusScore;
+  }
+
+  // --- Render ---
+  function render() {
+    ctx.save();
+    if (shakeTime > 0) {
+      const mag = 6 * (shakeTime / 0.22);
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    // Background
+    ctx.fillStyle = '#080b12';
+    ctx.fillRect(0, 0, W, H);
+
+    // Stars
+    for (const st of bgStars) {
+      ctx.fillStyle = `rgba(200, 220, 255, ${st.alpha})`;
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle scrolling grid
+    ctx.strokeStyle = reversed ? 'rgba(244, 63, 94, 0.07)' : 'rgba(34, 211, 238, 0.07)';
+    ctx.lineWidth = 1;
+    const gridOffset = -(distance % 48);
+    for (let x = gridOffset; x < W; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    for (let y = 0; y < H; y += 48) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+
+    // Platforms
+    for (const p of platforms) {
+      if (p.type === 'bounce') {
+        ctx.fillStyle = '#f59e0b';
+      } else if (p.type === 'moving') {
+        ctx.fillStyle = '#8b5cf6';
+      } else {
+        ctx.fillStyle = '#1e293b';
+      }
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+
+      ctx.fillStyle = p.type === 'bounce' ? '#fde68a' : reversed ? '#fb7185' : '#38bdf8';
+      ctx.fillRect(p.x, p.y, p.w, 4);
+    }
+
+    // Spikes
+    ctx.fillStyle = '#ef4444';
+    for (const s of spikes) {
+      const count = 2;
+      const sw = s.w / count;
+      for (let i = 0; i < count; i++) {
+        const sx = s.x + i * sw;
+        ctx.beginPath();
+        ctx.moveTo(sx, s.y + s.h);
+        ctx.lineTo(sx + sw / 2, s.y);
+        ctx.lineTo(sx + sw, s.y + s.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Orbs
+    for (const o of orbs) {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // Particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // Player
+    const cx = player.x + player.w / 2;
+    const cy = player.y + player.h;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(player.scaleX, player.scaleY);
+
+    const bodyColor = reversed ? '#f43f5e' : '#22d3ee';
+    ctx.fillStyle = bodyColor;
+    ctx.fillRect(-player.w / 2, -player.h, player.w, player.h);
+
+    // Eyes
+    ctx.fillStyle = '#06101d';
+    const eyeOffsetX = player.facing * 4;
+    ctx.fillRect(-6 + eyeOffsetX, -player.h + 10, 4, 6);
+    ctx.fillRect(3 + eyeOffsetX, -player.h + 10, 4, 6);
+    ctx.restore();
+
+    // Flip flash overlay
+    if (flashAlpha > 0) {
+      ctx.fillStyle = reversed
+        ? `rgba(244, 63, 94, ${flashAlpha})`
+        : `rgba(34, 211, 238, ${flashAlpha})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.restore();
+  }
+
+  function loop(now) {
+    if (state !== 'playing') return;
+    const dt = Math.min(0.033, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    if (state === 'playing') {
+      render();
+      requestAnimationFrame(loop);
+    } else {
+      render();
+    }
+  }
+
+  // Button bindings
+  startBtn.addEventListener('click', startGame);
+  resumeBtn.addEventListener('click', togglePause);
+  restartBtn.addEventListener('click', startGame);
+  pauseBtn.addEventListener('click', togglePause);
+  muteBtn.addEventListener('click', toggleMute);
+
+  // Initial render behind start overlay
+  resetWorld();
+  render();
+})();

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLIP//RUN — 2D Reverse Platformer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud">
+      <div class="hud-left">
+        <div class="stat">
+          <span class="label">SCORE</span>
+          <span id="scoreVal" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">BEST</span>
+          <span id="bestVal" class="value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="polarityBadge" class="polarity-badge normal">
+          <span id="polarityArrows" class="arrows">← →</span>
+          <span id="polarityText" class="polarity-text">NORMAL</span>
+        </div>
+        <div class="timer-track">
+          <div id="timerFill" class="timer-fill"></div>
+        </div>
+        <div id="flipWarning" class="flip-warning hidden">FLIPPING SOON!</div>
+      </div>
+
+      <div class="hud-right">
+        <button id="muteBtn" class="icon-btn" title="Toggle Sound (M)">🔊</button>
+        <button id="pauseBtn" class="icon-btn" title="Pause (P)">⏸</button>
+      </div>
+    </header>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+      <div id="startOverlay" class="overlay">
+        <div class="panel">
+          <h1>FLIP<span class="accent">//</span>RUN</h1>
+          <p class="subtitle">A 2D Reverse Platformer</p>
+          <p class="desc">
+            The level scrolls normally, but every few seconds your
+            <strong>movement controls reverse</strong>. Watch the polarity bar!
+          </p>
+          <div class="controls-grid">
+            <div><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></div>
+            <div>Move (flips when REVERSED)</div>
+            <div><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd></div>
+            <div>Jump (double-jump enabled)</div>
+            <div><kbd>P</kbd> / <kbd>M</kbd></div>
+            <div>Pause / Mute</div>
+          </div>
+          <button id="startBtn" class="primary-btn">START RUN</button>
+        </div>
+      </div>
+
+      <div id="pauseOverlay" class="overlay hidden">
+        <div class="panel">
+          <h2>PAUSED</h2>
+          <button id="resumeBtn" class="primary-btn">RESUME</button>
+        </div>
+      </div>
+
+      <div id="gameOverOverlay" class="overlay hidden">
+        <div class="panel">
+          <h2>SIGNAL LOST</h2>
+          <p id="deathReason" class="subtitle">Fell into the void</p>
+          <div class="final-stats">
+            <div><span class="label">SCORE</span><strong id="finalScore">0</strong></div>
+            <div><span class="label">BEST</span><strong id="finalBest">0</strong></div>
+          </div>
+          <button id="restartBtn" class="primary-btn">TRY AGAIN (R)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
