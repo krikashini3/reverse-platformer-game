@@ -21,6 +21,11 @@
 
   const startOverlay = document.getElementById('startOverlay');
   const pauseOverlay = document.getElementById('pauseOverlay');
+  const victoryOverlay = document.getElementById('victoryOverlay');
+  const victoryScoreEl = document.getElementById('victoryScore');
+  const victoryBestEl = document.getElementById('victoryBest');
+  const continueBtn = document.getElementById('continueBtn');
+  const victoryRestartBtn = document.getElementById('victoryRestartBtn');
   const gameOverOverlay = document.getElementById('gameOverOverlay');
   const deathReasonEl = document.getElementById('deathReason');
   const finalScoreEl = document.getElementById('finalScore');
@@ -396,6 +401,7 @@
     pauseBtn.textContent = '⏸ Pause';
     startOverlay.classList.add('hidden');
     pauseOverlay.classList.add('hidden');
+    victoryOverlay.classList.add('hidden');
     gameOverOverlay.classList.add('hidden');
     lastTime = performance.now();
     requestAnimationFrame(loop);
@@ -435,6 +441,20 @@
     spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ef4444', 16, 200);
   }
 
+  function triggerVictory() {
+    state = 'victory';
+    keys.clear();
+    const total = Math.floor(distance / 10) + bonusScore;
+    if (total > bestScore) {
+      bestScore = total;
+      localStorage.setItem(BEST_KEY, String(bestScore));
+      bestVal.textContent = bestScore;
+    }
+    victoryScoreEl.textContent = total;
+    victoryBestEl.textContent = bestScore;
+    victoryOverlay.classList.remove('hidden');
+  }
+
   function triggerGameOver(reason) {
     state = 'gameover';
     sfx.die();
@@ -468,6 +488,12 @@
       const levelBonus = 150;
       bonusScore += levelBonus;
       sfx.levelUp();
+
+      if (level === 3 && !tutorialMode) {
+        triggerVictory();
+        return;
+      }
+
       levelTransition = {
         text: level === 2
           ? `LEVEL 2 — +${levelBonus} BONUS!`
@@ -1079,6 +1105,13 @@
   tutorialBtn.addEventListener('click', () => startGame(true));
   hudStartBtn.addEventListener('click', () => startGame(false));
   resumeBtn.addEventListener('click', togglePause);
+  continueBtn.addEventListener('click', () => {
+    state = 'playing';
+    victoryOverlay.classList.add('hidden');
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+  });
+  victoryRestartBtn.addEventListener('click', () => startGame(false));
   restartBtn.addEventListener('click', () => startGame(tutorialMode));
   hudRestartBtn.addEventListener('click', () => startGame(tutorialMode));
   pauseBtn.addEventListener('click', togglePause);
