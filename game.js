@@ -752,6 +752,37 @@
     // Player
     drawPlayer();
 
+    // Visual warning on canvas when flip is imminent
+    if (state === 'playing' && flipTimer <= WARN_WINDOW) {
+      const pulse = 0.45 + 0.55 * Math.abs(Math.sin(elapsedTime * 10));
+      ctx.save();
+      ctx.strokeStyle = `rgba(245, 158, 11, ${pulse * 0.85})`;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+
+      const nextMode = reversed ? 'NORMAL' : 'REVERSED';
+      const msg = `⚠ CONTROLS FLIPPING TO ${nextMode} IN ${Math.max(0, flipTimer).toFixed(1)}s ⚠`;
+      ctx.font = '800 16px "Segoe UI", system-ui, sans-serif';
+      const textW = ctx.measureText(msg).width;
+      const boxW = textW + 32;
+      const boxX = (W - boxW) / 2;
+
+      ctx.fillStyle = `rgba(15, 20, 34, ${0.85 * pulse + 0.1})`;
+      ctx.beginPath();
+      ctx.roundRect(boxX, 16, boxW, 34, 999);
+      ctx.fill();
+
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(msg, W / 2, 33);
+      ctx.restore();
+    }
+
     // Flip flash overlay
     if (flashAlpha > 0) {
       ctx.fillStyle = reversed
