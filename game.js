@@ -26,6 +26,7 @@
   const finalBestEl = document.getElementById('finalBest');
 
   const startBtn = document.getElementById('startBtn');
+  const tutorialBtn = document.getElementById('tutorialBtn');
   const resumeBtn = document.getElementById('resumeBtn');
   const restartBtn = document.getElementById('restartBtn');
 
@@ -110,6 +111,8 @@
 
   // --- Game State ---
   let state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
+  let tutorialMode = false;
+  let tutorialFlips = 0;
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
   bestVal.textContent = bestScore;
 
@@ -249,6 +252,17 @@
     }
 
     while (rightmost < W + 420) {
+      if (tutorialMode) {
+        const x = rightmost + 55;
+        const y = 370;
+        const w = 280;
+        platforms.push({ x, y, w, h: 22, type: 'normal', baseY: y, phase: 0 });
+        orbs.push({ x: x + w * 0.5, y: y - 42, r: 9, collected: false });
+        rightmost = x + w;
+        lastY = y;
+        continue;
+      }
+
       const difficulty = Math.min(1, (level - 1) * 0.12);
       const gap = 85 + Math.random() * (95 + difficulty * 65);
       const w = Math.max(95, 190 - difficulty * 55 + (Math.random() - 0.5) * 90);
@@ -343,8 +357,10 @@
     timerFill.style.backgroundColor = reversed ? '#f43f5e' : '#22d3ee';
   }
 
-  function startGame() {
+  function startGame(isTutorial = false) {
     ensureAudio();
+    tutorialMode = isTutorial === true;
+    tutorialFlips = 0;
     resetWorld();
     state = 'playing';
     startOverlay.classList.add('hidden');
@@ -420,6 +436,7 @@
 
     if (flipTimer <= 0) {
       reversed = !reversed;
+      if (tutorialMode) tutorialFlips++;
       flipTimer = getFlipInterval();
       warnTickAccum = 0;
       flashAlpha = 0.35;
@@ -918,6 +935,30 @@
       ctx.restore();
     }
 
+    // Tutorial banner
+    if (state === 'playing' && tutorialMode) {
+      let tutMsg = 'TUTORIAL: Use A/D or ←/→ to move, SPACE to jump (NORMAL)';
+      if (tutorialFlips === 1) {
+        tutMsg = 'TUTORIAL: Controls REVERSED! Press ← to go RIGHT, → to go LEFT';
+      } else if (tutorialFlips >= 2) {
+        tutMsg = 'TUTORIAL COMPLETE! You mastered the flip — keep running!';
+      }
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 20, 34, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 270, H - 52, 540, 34, 10);
+      ctx.fill();
+      ctx.strokeStyle = reversed ? '#f43f5e' : '#22d3ee';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#e8eefc';
+      ctx.font = '700 13px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tutMsg, W / 2, H - 35);
+      ctx.restore();
+    }
+
     // Flip flash overlay
     if (flashAlpha > 0) {
       ctx.fillStyle = reversed
@@ -943,11 +984,12 @@
   }
 
   // Button bindings
-  startBtn.addEventListener('click', startGame);
-  hudStartBtn.addEventListener('click', startGame);
+  startBtn.addEventListener('click', () => startGame(false));
+  tutorialBtn.addEventListener('click', () => startGame(true));
+  hudStartBtn.addEventListener('click', () => startGame(false));
   resumeBtn.addEventListener('click', togglePause);
-  restartBtn.addEventListener('click', startGame);
-  hudRestartBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', () => startGame(tutorialMode));
+  hudRestartBtn.addEventListener('click', () => startGame(tutorialMode));
   pauseBtn.addEventListener('click', togglePause);
   muteBtn.addEventListener('click', toggleMute);
 
