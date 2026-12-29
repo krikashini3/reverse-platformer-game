@@ -136,12 +136,15 @@
     vx: 0,
     vy: 0,
     onGround: false,
+    wasOnGround: false,
     coyoteTimer: 0,
     jumpBuffer: 0,
     jumpsLeft: 2,
     facing: 1,
     scaleX: 1,
     scaleY: 1,
+    animTime: 0,
+    lean: 0,
   };
 
   let platforms = [];
@@ -184,12 +187,15 @@
     player.vx = 0;
     player.vy = 0;
     player.onGround = false;
+    player.wasOnGround = false;
     player.coyoteTimer = 0;
     player.jumpBuffer = 0;
     player.jumpsLeft = 2;
     player.facing = 1;
     player.scaleX = 1;
     player.scaleY = 1;
+    player.animTime = 0;
+    player.lean = 0;
 
     platforms = [
       { x: 40, y: 390, w: 460, h: 24, type: 'normal' },
@@ -463,6 +469,7 @@
 
     // Vertical movement & platform collision
     const prevBottom = player.y + player.h;
+    player.wasOnGround = player.onGround;
     player.y += player.vy * dt;
     player.onGround = false;
 
@@ -483,6 +490,18 @@
         }
       }
     }
+
+    // Landing squash & dust
+    if (player.onGround && !player.wasOnGround) {
+      player.scaleX = 1.28;
+      player.scaleY = 0.74;
+      spawnParticles(player.x + player.w / 2, player.y + player.h, '#94a3b8', 6, 90);
+    }
+
+    // Animation timers & smooth lean
+    player.animTime += dt * (Math.abs(player.vx) > 20 ? 11 : 3.5);
+    const targetLean = Math.max(-0.16, Math.min(0.16, player.vx / 2000));
+    player.lean += (targetLean - player.lean) * Math.min(1, dt * 14);
 
     // Recover squash/stretch
     player.scaleX += (1 - player.scaleX) * Math.min(1, dt * 14);
@@ -550,6 +569,70 @@
     }
 
     scoreVal.textContent = Math.floor(distance / 10) + bonusScore;
+  }
+
+  function drawPlayer() {
+    const cx = player.x + player.w / 2;
+    const cy = player.y + player.h;
+    const isMoving = Math.abs(player.vx) > 25;
+    const isJumping = !player.onGround && player.vy < -20;
+    const isFalling = !player.onGround && player.vy >= -20;
+
+    const bodyColor = reversed ? '#f43f5e' : '#22d3ee';
+    const limbColor = reversed ? '#fb7185' : '#67e8f9';
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(player.lean);
+    ctx.scale(player.scaleX, player.scaleY);
+
+    // Subtle idle bob or walk bounce
+    const bob = player.onGround
+      ? isMoving
+        ? Math.abs(Math.sin(player.animTime)) * -3
+        : Math.sin(player.animTime) * 1.2
+      : 0;
+
+    // Legs
+    ctx.fillStyle = limbColor;
+    if (isJumping) {
+      // Tucked legs when jumping
+      ctx.fillRect(-9, -9, 6, 7);
+      ctx.fillRect(3, -11, 6, 7);
+    } else if (isFalling) {
+      // Extended legs when falling
+      ctx.fillRect(-9, -8, 6, 9);
+      ctx.fillRect(3, -6, 6, 9);
+    } else if (isMoving) {
+      const stride = Math.sin(player.animTime) * 5;
+      ctx.fillRect(-8 + stride, -9, 6, 9);
+      ctx.fillRect(2 - stride, -9, 6, 9);
+    } else {
+      ctx.fillRect(-8, -8, 6, 8);
+      ctx.fillRect(2, -8, 6, 8);
+    }
+
+    // Torso & head
+    ctx.fillStyle = bodyColor;
+    ctx.beginPath();
+    ctx.roundRect(-13, -34 + bob, 26, 26, 6);
+    ctx.fill();
+
+    // Arms
+    ctx.fillStyle = limbColor;
+    const armY = isJumping ? -30 : isFalling ? -27 : -22 + bob;
+    const armSwing = player.onGround && isMoving ? Math.cos(player.animTime) * 4 : 0;
+    ctx.fillRect(-16, armY + armSwing, 4, 10);
+    ctx.fillRect(12, armY - armSwing, 4, 10);
+
+    // Eyes
+    ctx.fillStyle = '#06101d';
+    const eyeOffsetX = player.facing * 4;
+    const eyeY = isFalling ? -24 + bob : -26 + bob;
+    ctx.fillRect(-5 + eyeOffsetX, eyeY, 4, 6);
+    ctx.fillRect(3 + eyeOffsetX, eyeY, 4, 6);
+
+    ctx.restore();
   }
 
   // --- Render ---
@@ -640,22 +723,7 @@
     ctx.globalAlpha = 1;
 
     // Player
-    const cx = player.x + player.w / 2;
-    const cy = player.y + player.h;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(player.scaleX, player.scaleY);
-
-    const bodyColor = reversed ? '#f43f5e' : '#22d3ee';
-    ctx.fillStyle = bodyColor;
-    ctx.fillRect(-player.w / 2, -player.h, player.w, player.h);
-
-    // Eyes
-    ctx.fillStyle = '#06101d';
-    const eyeOffsetX = player.facing * 4;
-    ctx.fillRect(-6 + eyeOffsetX, -player.h + 10, 4, 6);
-    ctx.fillRect(3 + eyeOffsetX, -player.h + 10, 4, 6);
-    ctx.restore();
+    drawPlayer();
 
     // Flip flash overlay
     if (flashAlpha > 0) {
