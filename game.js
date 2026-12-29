@@ -635,6 +635,22 @@
     ctx.restore();
   }
 
+  function drawMountains(parallax, baseY, height, color) {
+    const span = 240;
+    const offset = -((distance * parallax) % span);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = offset - span; x <= W + span; x += span) {
+      ctx.lineTo(x, baseY);
+      ctx.lineTo(x + span * 0.5, baseY - height);
+      ctx.lineTo(x + span, baseY);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   // --- Render ---
   function render() {
     ctx.save();
@@ -643,48 +659,57 @@
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
 
-    // Background
-    ctx.fillStyle = '#080b12';
+    // Sky gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+    if (reversed) {
+      skyGrad.addColorStop(0, '#1e0b2b');
+      skyGrad.addColorStop(0.6, '#3b1238');
+      skyGrad.addColorStop(1, '#120a1f');
+    } else {
+      skyGrad.addColorStop(0, '#0b1736');
+      skyGrad.addColorStop(0.6, '#142c54');
+      skyGrad.addColorStop(1, '#091124');
+    }
+    ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, W, H);
+
+    // Horizon sun/moon
+    ctx.fillStyle = reversed ? 'rgba(244, 63, 94, 0.25)' : 'rgba(56, 189, 248, 0.22)';
+    ctx.beginPath();
+    ctx.arc(W * 0.75, H * 0.34, 72, 0, Math.PI * 2);
+    ctx.fill();
 
     // Stars
     for (const st of bgStars) {
-      ctx.fillStyle = `rgba(200, 220, 255, ${st.alpha})`;
+      ctx.fillStyle = `rgba(226, 232, 240, ${st.alpha})`;
       ctx.beginPath();
       ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Subtle scrolling grid
-    ctx.strokeStyle = reversed ? 'rgba(244, 63, 94, 0.07)' : 'rgba(34, 211, 238, 0.07)';
-    ctx.lineWidth = 1;
-    const gridOffset = -(distance % 48);
-    for (let x = gridOffset; x < W; x += 48) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
-      ctx.stroke();
-    }
-    for (let y = 0; y < H; y += 48) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-    }
+    // Distant parallax mountains
+    drawMountains(0.15, H - 150, 90, reversed ? '#2a1238' : '#132446');
+    drawMountains(0.32, H - 90, 65, reversed ? '#1f0d2b' : '#0e1b36');
 
     // Platforms
     for (const p of platforms) {
-      if (p.type === 'bounce') {
-        ctx.fillStyle = '#f59e0b';
-      } else if (p.type === 'moving') {
-        ctx.fillStyle = '#8b5cf6';
-      } else {
-        ctx.fillStyle = '#1e293b';
-      }
-      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = p.type === 'bounce' ? '#78350f' : p.type === 'moving' ? '#3b0764' : '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y, p.w, p.h, 6);
+      ctx.fill();
 
-      ctx.fillStyle = p.type === 'bounce' ? '#fde68a' : reversed ? '#fb7185' : '#38bdf8';
-      ctx.fillRect(p.x, p.y, p.w, 4);
+      // Colourful top cap
+      ctx.fillStyle =
+        p.type === 'bounce'
+          ? '#fbbf24'
+          : p.type === 'moving'
+          ? '#c084fc'
+          : reversed
+          ? '#fb7185'
+          : '#34d399';
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y, p.w, 6, [6, 6, 0, 0]);
+      ctx.fill();
     }
 
     // Spikes
