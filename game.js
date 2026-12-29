@@ -4,6 +4,7 @@
 
   // HUD & Overlay elements
   const levelVal = document.getElementById('levelVal');
+  const livesVal = document.getElementById('livesVal');
   const scoreVal = document.getElementById('scoreVal');
   const timerVal = document.getElementById('timerVal');
   const bestVal = document.getElementById('bestVal');
@@ -141,6 +142,8 @@
   let bonusScore = 0;
   let elapsedTime = 0;
   let level = 1;
+  let lives = 3;
+  let invulnTimer = 0;
   let lastTime = 0;
 
   const player = {
@@ -196,7 +199,10 @@
     bonusScore = 0;
     elapsedTime = 0;
     level = 1;
+    lives = 3;
+    invulnTimer = 0;
     levelVal.textContent = '1';
+    livesVal.textContent = '❤️❤️❤️';
     timerVal.textContent = '15.0s';
     scoreVal.textContent = '0';
 
@@ -411,6 +417,20 @@
     muteBtn.textContent = muted ? '🔇' : '🔊';
   }
 
+  function loseLife(reason) {
+    lives -= 1;
+    livesVal.textContent = lives > 0 ? '❤️'.repeat(lives) : '💀';
+    if (lives <= 0) {
+      triggerGameOver(reason);
+      return;
+    }
+    invulnTimer = 1.5;
+    shakeTime = 0.25;
+    flashAlpha = 0.28;
+    sfx.die();
+    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ef4444', 16, 200);
+  }
+
   function triggerGameOver(reason) {
     state = 'gameover';
     sfx.die();
@@ -499,6 +519,7 @@
 
     if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
     if (flipEffect) {
       flipEffect.r += dt * 420;
       flipEffect.alpha -= dt * 1.35;
@@ -663,26 +684,32 @@
     }
 
     // Spike collision
-    for (const s of spikes) {
-      if (
-        player.x + player.w - 6 > s.x &&
-        player.x + 6 < s.x + s.w &&
-        player.y + player.h - 4 > s.y &&
-        player.y + 6 < s.y + s.h
-      ) {
-        triggerGameOver('Hit a plasma spike');
-        return;
+    if (invulnTimer <= 0) {
+      for (const s of spikes) {
+        if (
+          player.x + player.w - 6 > s.x &&
+          player.x + 6 < s.x + s.w &&
+          player.y + player.h - 4 > s.y &&
+          player.y + 6 < s.y + s.h
+        ) {
+          loseLife('Hit a plasma spike');
+          if (state !== 'playing') return;
+          break;
+        }
       }
     }
 
     // Moving hazard collision
-    for (const h of hazards) {
-      const dx = px - h.x;
-      const dy = py - h.y;
-      const hitR = h.r + 12;
-      if (dx * dx + dy * dy < hitR * hitR) {
-        triggerGameOver('Sliced by a plasma saw');
-        return;
+    if (invulnTimer <= 0) {
+      for (const h of hazards) {
+        const dx = px - h.x;
+        const dy = py - h.y;
+        const hitR = h.r + 12;
+        if (dx * dx + dy * dy < hitR * hitR) {
+          loseLife('Sliced by a plasma saw');
+          if (state !== 'playing') return;
+          break;
+        }
       }
     }
 
@@ -733,6 +760,9 @@
     const limbColor = reversed ? '#fb7185' : '#67e8f9';
 
     ctx.save();
+    if (invulnTimer > 0 && Math.floor(invulnTimer * 12) % 2 === 0) {
+      ctx.globalAlpha = 0.35;
+    }
     ctx.translate(cx, cy);
     ctx.rotate(player.lean);
     ctx.scale(player.scaleX, player.scaleY);
