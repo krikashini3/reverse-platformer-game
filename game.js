@@ -240,10 +240,11 @@
     }
 
     while (rightmost < W + 420) {
-      const gap = 75 + Math.random() * 95;
-      const w = 130 + Math.random() * 190;
-      const deltaY = (Math.random() - 0.5) * 140;
-      const y = Math.max(170, Math.min(440, lastY + deltaY));
+      const difficulty = Math.min(1, (level - 1) * 0.12);
+      const gap = 85 + Math.random() * (95 + difficulty * 65);
+      const w = Math.max(95, 190 - difficulty * 55 + (Math.random() - 0.5) * 90);
+      const deltaY = (Math.random() - 0.5) * (150 + difficulty * 45);
+      const y = Math.max(155, Math.min(445, lastY + deltaY));
       const x = rightmost + gap;
 
       const roll = Math.random();
