@@ -121,6 +121,7 @@
   let warnTickAccum = 0;
   let flashAlpha = 0;
   let shakeTime = 0;
+  let flipEffect = null; // { x, y, r, alpha, text, color }
 
   let scrollSpeed = 230; // px/sec, scales up gently
   let distance = 0;
@@ -175,6 +176,7 @@
     warnTickAccum = 0;
     flashAlpha = 0;
     shakeTime = 0;
+    flipEffect = null;
     scrollSpeed = 230;
     distance = 0;
     bonusScore = 0;
@@ -419,10 +421,19 @@
       shakeTime = 0.22;
       sfx.flip(reversed);
       updatePolarityHUD();
+      const flipColor = reversed ? '#f43f5e' : '#22d3ee';
+      flipEffect = {
+        x: player.x + player.w / 2,
+        y: player.y + player.h / 2,
+        r: 16,
+        alpha: 1,
+        text: reversed ? '⇄ CONTROLS REVERSED!' : '⇄ NORMAL CONTROLS!',
+        color: flipColor,
+      };
       spawnParticles(
         player.x + player.w / 2,
         player.y + player.h / 2,
-        reversed ? '#f43f5e' : '#22d3ee',
+        flipColor,
         18,
         220
       );
@@ -433,6 +444,11 @@
 
     if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    if (flipEffect) {
+      flipEffect.r += dt * 420;
+      flipEffect.alpha -= dt * 1.35;
+      if (flipEffect.alpha <= 0) flipEffect = null;
+    }
 
     // Input (horizontal reverses when `reversed` is true)
     let moveDir = 0;
@@ -876,6 +892,24 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(msg, W / 2, 33);
+      ctx.restore();
+    }
+
+    // Expanding shockwave & mode banner on polarity flip
+    if (flipEffect) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, flipEffect.alpha);
+      ctx.strokeStyle = flipEffect.color;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(flipEffect.x, flipEffect.y, flipEffect.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.font = '900 26px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = flipEffect.color;
+      ctx.fillText(flipEffect.text, W / 2, H * 0.28 - (1 - flipEffect.alpha) * 20);
       ctx.restore();
     }
 
