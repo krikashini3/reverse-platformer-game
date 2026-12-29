@@ -43,6 +43,30 @@
   // --- Audio (Web Audio API, zero external assets) ---
   let audioCtx = null;
   let muted = false;
+  let musicTimer = null;
+  let musicStep = 0;
+
+  const BASS_NOTES = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
+
+  function startMusic() {
+    if (musicTimer || !audioCtx) return;
+    musicTimer = setInterval(() => {
+      if (muted || state !== 'playing' || !audioCtx) return;
+      const freq = BASS_NOTES[musicStep % BASS_NOTES.length];
+      playTone(reversed ? freq * 1.12 : freq, 0.16, 'triangle', 0.045);
+      if (musicStep % 2 === 0) {
+        playTone(freq * 2, 0.09, 'sine', 0.025);
+      }
+      musicStep++;
+    }, 220);
+  }
+
+  function stopMusic() {
+    if (musicTimer) {
+      clearInterval(musicTimer);
+      musicTimer = null;
+    }
+  }
 
   function ensureAudio() {
     if (!audioCtx) {
@@ -394,6 +418,7 @@
 
   function startGame(isTutorial = false) {
     ensureAudio();
+    startMusic();
     tutorialMode = isTutorial === true;
     tutorialFlips = 0;
     resetWorld();
