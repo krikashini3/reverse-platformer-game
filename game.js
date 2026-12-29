@@ -113,11 +113,16 @@
   let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
   bestVal.textContent = bestScore;
 
-  const FLIP_INTERVAL = 6.5; // seconds between polarity flips
-  const WARN_WINDOW = 2.0;   // warning seconds before flip
+  const BASE_FLIP_INTERVAL = 6.5; // seconds between polarity flips at level 1
+  const MIN_FLIP_INTERVAL = 3.0;  // fastest flip interval at high levels
+  const WARN_WINDOW = 2.0;        // warning seconds before flip
+
+  function getFlipInterval() {
+    return Math.max(MIN_FLIP_INTERVAL, BASE_FLIP_INTERVAL - (level - 1) * 0.45);
+  }
 
   let reversed = false;
-  let flipTimer = FLIP_INTERVAL;
+  let flipTimer = BASE_FLIP_INTERVAL;
   let warnTickAccum = 0;
   let flashAlpha = 0;
   let shakeTime = 0;
@@ -172,7 +177,7 @@
 
   function resetWorld() {
     reversed = false;
-    flipTimer = FLIP_INTERVAL;
+    flipTimer = BASE_FLIP_INTERVAL;
     warnTickAccum = 0;
     flashAlpha = 0;
     shakeTime = 0;
@@ -415,7 +420,7 @@
 
     if (flipTimer <= 0) {
       reversed = !reversed;
-      flipTimer = FLIP_INTERVAL;
+      flipTimer = getFlipInterval();
       warnTickAccum = 0;
       flashAlpha = 0.35;
       shakeTime = 0.22;
@@ -439,7 +444,7 @@
       );
     }
 
-    timerFill.style.width = `${Math.max(0, (flipTimer / FLIP_INTERVAL) * 100)}%`;
+    timerFill.style.width = `${Math.max(0, (flipTimer / getFlipInterval()) * 100)}%`;
     flipCountdown.textContent = `${Math.max(0, flipTimer).toFixed(1)}s`;
 
     if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
