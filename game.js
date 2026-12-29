@@ -126,8 +126,8 @@
       if (e.code === 'KeyM') {
         toggleMute();
       }
-      if (e.code === 'KeyR' && state === 'gameover') {
-        startGame();
+      if (e.code === 'KeyR' && (state === 'gameover' || state === 'victory')) {
+        startGame(tutorialMode);
       }
       if (e.code === 'Enter' && state === 'start') {
         startGame();
