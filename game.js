@@ -74,6 +74,7 @@
     warn: () => playTone(520, 0.07, 'square', 0.05),
     flip: (toReversed) =>
       playTone(toReversed ? 540 : 280, 0.24, 'sawtooth', 0.1, toReversed ? 220 : 560),
+    levelUp: () => playTone(520, 0.32, 'triangle', 0.15, 1040),
     die: () => playTone(220, 0.35, 'sawtooth', 0.15, 55),
   };
 
@@ -133,6 +134,7 @@
   let flashAlpha = 0;
   let shakeTime = 0;
   let flipEffect = null; // { x, y, r, alpha, text, color }
+  let levelTransition = null; // { text, alpha }
 
   let scrollSpeed = 230; // px/sec, scales up gently
   let distance = 0;
@@ -188,6 +190,7 @@
     flashAlpha = 0;
     shakeTime = 0;
     flipEffect = null;
+    levelTransition = null;
     scrollSpeed = 230;
     distance = 0;
     bonusScore = 0;
@@ -438,6 +441,11 @@
     if (newLevel !== level) {
       level = newLevel;
       levelVal.textContent = String(level);
+      sfx.levelUp();
+      levelTransition = {
+        text: level === 2 ? 'LEVEL 2 — HAZARDS INTENSIFY!' : `LEVEL ${level}!`,
+        alpha: 1.4,
+      };
     }
 
     // Polarity timer
@@ -491,6 +499,10 @@
       flipEffect.r += dt * 420;
       flipEffect.alpha -= dt * 1.35;
       if (flipEffect.alpha <= 0) flipEffect = null;
+    }
+    if (levelTransition) {
+      levelTransition.alpha -= dt * 0.7;
+      if (levelTransition.alpha <= 0) levelTransition = null;
     }
 
     // Input (horizontal reverses when `reversed` is true)
@@ -977,6 +989,26 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(tutMsg, W / 2, H - 35);
+      ctx.restore();
+    }
+
+    // Smooth level-up transition banner
+    if (levelTransition) {
+      const a = Math.min(1, levelTransition.alpha);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(15, 20, 34, 0.82)';
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 210, H * 0.42 - 24, 420, 48, 12);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = '900 22px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(levelTransition.text, W / 2, H * 0.42);
       ctx.restore();
     }
 
