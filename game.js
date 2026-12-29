@@ -404,13 +404,25 @@
     if (rightHeld) moveDir += 1;
     if (reversed) moveDir *= -1;
 
-    const moveSpeed = 310;
-    const accel = player.onGround ? 2600 : 1800;
-    const targetVx = moveDir * moveSpeed;
+    const maxSpeed = 320;
+    const isTurning = moveDir !== 0 && Math.sign(player.vx) !== 0 && Math.sign(player.vx) !== moveDir;
+    const accelRate = player.onGround
+      ? moveDir !== 0
+        ? isTurning
+          ? 3400
+          : 2200
+        : 1900 // smooth ground deceleration
+      : moveDir !== 0
+      ? isTurning
+        ? 2200
+        : 1450
+      : 550; // subtle air drag
+
+    const targetVx = moveDir * maxSpeed;
     if (player.vx < targetVx) {
-      player.vx = Math.min(targetVx, player.vx + accel * dt);
+      player.vx = Math.min(targetVx, player.vx + accelRate * dt);
     } else if (player.vx > targetVx) {
-      player.vx = Math.max(targetVx, player.vx - accel * dt);
+      player.vx = Math.max(targetVx, player.vx - accelRate * dt);
     }
     if (moveDir !== 0) player.facing = moveDir;
 
